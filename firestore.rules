@@ -539,8 +539,13 @@ service cloud.firestore {
 
     // 12. Shared Versioned Config Docs
     match /config_docs/{configId} {
-      allow get: if isValidId(configId) && isActiveAdmin();
-      allow list: if isActiveAdmin();
+      // The user app reads only non-secret remote app/player settings. Admin-only writes remain unchanged.
+      allow get: if isValidId(configId) && (
+        isActiveAdmin() ||
+        resource.data.configType in ["PLAYER", "APP_SETTINGS", "MAINTENANCE", "REMOTE_ACTIVE"]
+      );
+      allow list: if isActiveAdmin() ||
+        resource.data.configType in ["PLAYER", "APP_SETTINGS", "MAINTENANCE", "REMOTE_ACTIVE"];
       allow create: if isValidId(configId) && canManageAdminOps() &&
         incoming().ownerId == request.auth.uid &&
         (configId != 'maintenance_config' || isSuperAdmin()) &&
