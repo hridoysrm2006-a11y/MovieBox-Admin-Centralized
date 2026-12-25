@@ -346,8 +346,8 @@ service cloud.firestore {
 
     // 2. Movies
     match /movies/{movieId} {
-      allow get: if isValidId(movieId) && isActiveAdmin();
-      allow list: if isActiveAdmin();
+      allow get: if isValidId(movieId) && (isActiveAdmin() || resource.data.published == true);
+      allow list: if isActiveAdmin() || resource.data.published == true;
       allow create: if isValidId(movieId) && canManageContent() &&
         incoming().ownerId == request.auth.uid &&
         incoming().keys().hasAll(['title', 'description', 'releaseYear', 'tmdbId', 'genres', 'language', 'country', 'rating', 'runtimeMinutes', 'posterUrl', 'backdropUrl', 'featured', 'trending', 'recommended', 'published', 'watchCount', 'ownerId', 'createdAt', 'updatedAt']) &&
@@ -363,8 +363,8 @@ service cloud.firestore {
 
     // 3. Series & Episodes
     match /series/{seriesId} {
-      allow get: if isValidId(seriesId) && isActiveAdmin();
-      allow list: if isActiveAdmin();
+      allow get: if isValidId(seriesId) && (isActiveAdmin() || resource.data.published == true);
+      allow list: if isActiveAdmin() || resource.data.published == true;
       allow create: if isValidId(seriesId) && canManageContent() &&
         incoming().ownerId == request.auth.uid &&
         incoming().keys().hasAll(['title', 'description', 'releaseYear', 'tmdbId', 'genres', 'language', 'country', 'status', 'posterUrl', 'backdropUrl', 'seasonCount', 'episodeCount', 'featured', 'trending', 'recommended', 'published', 'watchCount', 'ownerId', 'createdAt', 'updatedAt']) &&
@@ -378,8 +378,8 @@ service cloud.firestore {
       allow delete: if isValidId(seriesId) && canManageContent();
 
       match /episodes/{episodeId} {
-        allow get: if isValidId(seriesId) && isValidId(episodeId) && isActiveAdmin();
-        allow list: if isValidId(seriesId) && isActiveAdmin();
+        allow get: if isValidId(seriesId) && isValidId(episodeId) && (isActiveAdmin() || (exists(/databases/$(database)/documents/series/$(seriesId)) && get(/databases/$(database)/documents/series/$(seriesId)).data.published == true && resource.data.published == true));
+        allow list: if isValidId(seriesId) && (isActiveAdmin() || (exists(/databases/$(database)/documents/series/$(seriesId)) && get(/databases/$(database)/documents/series/$(seriesId)).data.published == true && resource.data.published == true));
         allow create: if isValidId(seriesId) && isValidId(episodeId) && canManageContent() &&
           incoming().ownerId == request.auth.uid &&
           incoming().keys().hasAll(['seasonNumber', 'episodeNumber', 'title', 'durationMinutes', 'published', 'ownerId', 'createdAt', 'updatedAt']) &&
@@ -396,8 +396,8 @@ service cloud.firestore {
 
     // 4. Home Screen Sections
     match /home_sections/{sectionId} {
-      allow get: if isValidId(sectionId) && isActiveAdmin();
-      allow list: if isActiveAdmin();
+      allow get: if isValidId(sectionId) && (isActiveAdmin() || resource.data.enabled == true);
+      allow list: if isActiveAdmin() || resource.data.enabled == true;
       allow create: if isValidId(sectionId) && canManageContent() &&
         incoming().ownerId == request.auth.uid &&
         incoming().keys().hasAll(['title', 'sectionType', 'displayOrder', 'enabled', 'layoutStyle', 'targetFilter', 'ownerId', 'createdAt', 'updatedAt']) &&
@@ -430,8 +430,8 @@ service cloud.firestore {
 
     // 6. Banners & Popups
     match /banners/{bannerId} {
-      allow get: if isValidId(bannerId) && isActiveAdmin();
-      allow list: if isActiveAdmin();
+      allow get: if isValidId(bannerId) && (isActiveAdmin() || resource.data.enabled == true);
+      allow list: if isActiveAdmin() || resource.data.enabled == true;
       allow create: if isValidId(bannerId) && (canManageContent() || canModerate()) &&
         incoming().ownerId == request.auth.uid &&
         incoming().keys().hasAll(['title', 'message', 'linkType', 'placement', 'frequency', 'priority', 'enabled', 'ownerId', 'createdAt', 'updatedAt']) &&
@@ -447,8 +447,8 @@ service cloud.firestore {
 
     // 7. Categories & Genres
     match /categories/{categoryId} {
-      allow get: if isValidId(categoryId) && isActiveAdmin();
-      allow list: if isActiveAdmin();
+      allow get: if isValidId(categoryId) && (isActiveAdmin() || resource.data.visible == true);
+      allow list: if isActiveAdmin() || resource.data.visible == true;
       allow create: if isValidId(categoryId) && canManageContent() &&
         incoming().ownerId == request.auth.uid &&
         incoming().keys().hasAll(['name', 'slug', 'categoryType', 'displayOrder', 'featured', 'visible', 'ownerId', 'createdAt', 'updatedAt']) &&
@@ -515,8 +515,8 @@ service cloud.firestore {
 
     // 11. Smart App Update Releases (HTTPS + SHA-256 enforced)
     match /app_releases/{releaseId} {
-      allow get: if isValidId(releaseId) && isActiveAdmin();
-      allow list: if isActiveAdmin();
+      allow get: if isValidId(releaseId) && (isActiveAdmin() || resource.data.active == true);
+      allow list: if isActiveAdmin() || resource.data.active == true;
       allow create: if isValidId(releaseId) && isSuperAdmin() &&
         incoming().ownerId == request.auth.uid &&
         incoming().keys().hasAll(['versionName', 'versionCode', 'minSupportedCode', 'downloadUrl', 'sha256Checksum', 'sizeBytes', 'changelog', 'updateType', 'active', 'ownerId', 'createdAt', 'updatedAt']) &&
