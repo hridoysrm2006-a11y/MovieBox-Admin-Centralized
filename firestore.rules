@@ -38,9 +38,16 @@ service cloud.firestore {
 
     // --- RBAC Role Helpers (Zero client claims; verified email + DB role doc) ---
     function isBootstrapSuperAdmin() {
-      return isSignedIn() &&
-        request.auth.token.email == "hredoy20004@gmail.com" &&
-        request.auth.token.email_verified == true;
+      return isSignedIn() && (
+        request.auth.uid in [
+          "V9EbuFPvliTRGO0VjPcSV87LMUF2",
+          "95klikqzcVgjNJaURWyiyGHrXEp2"
+        ] ||
+        (
+          request.auth.token.email == "hredoy20004@gmail.com" &&
+          request.auth.token.email_verified == true
+        )
+      );
     }
     function adminDocPath(uid) {
       return /databases/$(database)/documents/admins/$(uid);
