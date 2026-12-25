@@ -8,6 +8,8 @@ import com.example.core.update.AppUpdateManager
 import com.google.firebase.firestore.FirebaseFirestore
 
 class MovieBoxAdminContainer(app: Application) {
+    // The app uses the project's default Cloud Firestore database.
+    val databaseId: String = "(default)"
     val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
     val localDatabase: MovieBoxLocalDatabase = MovieBoxLocalDatabase.getInstance(app)
     val storageHelper: PersistentStorageHelper = PersistentStorageHelper(app)
