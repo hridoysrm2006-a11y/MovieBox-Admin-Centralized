@@ -151,6 +151,15 @@ class AdminRepository(
 
     suspend fun resolveCurrentAdminRole(): AdminRole {
         val user = auth.currentUser ?: return AdminRole.UNAUTHORIZED
+        // Explicitly trusted Firebase Auth UIDs are Super Admins even before an
+        // /admins/{uid} role document has been provisioned.
+        if (user.uid in setOf(
+                "V9EbuFPvliTRGO0VjPcSV87LMUF2",
+                "95klikqzcVgjNJaURWyiyGHrXEp2"
+            )
+        ) {
+            return AdminRole.SUPER_ADMIN
+        }
         val email = user.email?.lowercase()
         if (email != null && email in BOOTSTRAP_SUPER_ADMIN_EMAILS && user.isEmailVerified) {
             return AdminRole.SUPER_ADMIN
