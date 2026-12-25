@@ -6,7 +6,7 @@ import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
-const val TARGET_MAIN_APP_PACKAGE = "com.moviebox.hridoy1"
+const val TARGET_MAIN_APP_PACKAGE = "com.aistudio.cinebox.rqvmkt"
 val BOOTSTRAP_SUPER_ADMIN_EMAILS = setOf(
     "hredoy20004@gmail.com"
 )
