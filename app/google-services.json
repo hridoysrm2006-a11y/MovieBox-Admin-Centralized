@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "865243397654",
+    "project_id": "moviebox-central",
+    "storage_bucket": "moviebox-central.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:865243397654:android:b8906b7278953e2f7aff37",
+        "android_client_info": {
+          "package_name": "com.aistudio.movieboxadmin.kvrxqm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB684FKujoD3ZEYLRhZ4PDsDpUCv4EgXSk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
