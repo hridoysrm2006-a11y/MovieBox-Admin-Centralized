@@ -1,0 +1,6 @@
+{
+  "name": "MovieBox Admin",
+  "description": "Remote admin control center for the MovieBox streaming app (com.moviebox.hridoy1) with content management, home layout sync, API & player controls, RBAC, remote config, and in-app updates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

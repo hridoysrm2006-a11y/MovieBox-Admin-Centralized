@@ -1,24 +1,22 @@
-# MovieBox Admin — Centralized Control App
+<div align="center">
+<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
+</div>
 
-This repository is for the Android Admin App source supplied in `moviebox-admin.zip`.
+# Run and deploy your AI Studio app
 
-## Project identities
-- Admin applicationId: `com.aistudio.movieboxadmin.kvrxqm`
-- User applicationId: `com.moviebox.hridoy1`
-- Firestore database ID: `ai-studio-android-moviebox-2fbad6a5-49f5-4346-a8c2-0712d1b9ddd1`
-- Bootstrap Super Admin email referenced by the supplied rules: `hredoy20004@gmail.com`
+This contains everything you need to run your app locally.
 
-## Firebase setup
-1. Create a new Firebase project.
-2. Create a named Firestore database with the exact database ID above (not `(default)`).
-3. Register the Admin Android app using the exact Admin applicationId.
-4. Enable Google sign-in and add the signing certificate SHA-1/SHA-256 fingerprints.
-5. Download the new project's `google-services.json` into `app/google-services.json`.
-6. Register the User app separately using `com.moviebox.hridoy1`; its JSON belongs in the User App repository.
-7. Review `firestore.rules` and deploy only after verifying the selected Firebase project and database.
+View your app in AI Studio: https://ai.studio/apps/2fbad6a5-49f5-4346-a8c2-0712d1b9ddd1
 
-## Security
-Never commit signing keys, passwords, service-account keys, or private API keys. Keep privileged writes and download-stat updates behind trusted server-side code. Do not make private collections public just to enable app reads.
+## Run Locally
 
-## Source archive
-Upload and extract the prepared `MovieBox-Admin-Centralized.zip` into this repository to add the complete Android source tree. The Firebase config from the old project was removed from the prepared archive intentionally; add the new project's file only after creating the Firebase project.
+**Prerequisites:**  [Android Studio](https://developer.android.com/studio)
+
+
+1. Open Android Studio
+2. Select **Open** and choose the directory containing this project
+3. Allow Android Studio to fix any incompatibilities as it imports the project.
+4. Create a file named `.env` in the project directory and set `GEMINI_API_KEY` in that file to your Gemini API key (see `.env.example` for an example)
+5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
+6. Run the app on an emulator or physical device
+7. If you have already published your app in AI Studio, please [request upload key reset](https://support.google.com/googleplay/android-developer/answer/9842756#zippy=%2Crequest-an-upload-key-reset) in Google Play Console.

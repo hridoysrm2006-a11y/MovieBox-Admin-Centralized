@@ -1,0 +1,608 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Identity & Validation Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+    function isHttpsOrEmpty(val) {
+      return val is string && val.size() <= 1000 && (val.size() == 0 || val.matches('^https://.*'));
+    }
+    function isStrictHttps(val) {
+      return val is string && val.size() >= 10 && val.size() <= 1000 && val.matches('^https://.*');
+    }
+    function isStringList(data, key, maxItems) {
+      return !(key in data) || (data[key] is list && data[key].size() <= maxItems && (data[key].size() == 0 || data[key][0] is string));
+    }
+
+    // --- RBAC Role Helpers (Zero client claims; verified email + DB role doc) ---
+    function isBootstrapSuperAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == "hredoy20004@gmail.com" &&
+        request.auth.token.email_verified == true;
+    }
+    function adminDocPath(uid) {
+      return /databases/$(database)/documents/admins/$(uid);
+    }
+    function hasActiveAdminDoc() {
+      return isSignedIn() &&
+        exists(adminDocPath(request.auth.uid)) &&
+        get(adminDocPath(request.auth.uid)).data.active == true;
+    }
+    function currentRole() {
+      return isBootstrapSuperAdmin()
+        ? "SUPER_ADMIN"
+        : (hasActiveAdminDoc() ? get(adminDocPath(request.auth.uid)).data.role : "");
+    }
+    function isActiveAdmin() {
+      return isBootstrapSuperAdmin() || hasActiveAdminDoc();
+    }
+    function isSuperAdmin() {
+      return currentRole() == "SUPER_ADMIN";
+    }
+    function canManageAdminOps() {
+      return currentRole() in ["SUPER_ADMIN", "ADMIN"];
+    }
+    function canManageContent() {
+      return currentRole() in ["SUPER_ADMIN", "ADMIN", "CONTENT_MANAGER"];
+    }
+    function canModerate() {
+      return currentRole() in ["SUPER_ADMIN", "ADMIN", "MODERATOR"];
+    }
+    function canManageSupport() {
+      return currentRole() in ["SUPER_ADMIN", "ADMIN", "MODERATOR", "SUPPORT_MANAGER"];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidAdminMember(data) {
+      return data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.role in ["SUPER_ADMIN", "ADMIN", "CONTENT_MANAGER", "MODERATOR", "ANALYST", "SUPPORT_MANAGER"] &&
+        data.active is bool &&
+        data.permissions is list && data.permissions.size() <= 30 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMovie(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() <= 4000 &&
+        data.releaseYear is int && data.releaseYear >= 1888 && data.releaseYear <= 2100 &&
+        data.tmdbId is string && data.tmdbId.size() <= 40 &&
+        isStringList(data, 'genres', 15) &&
+        data.language is string && data.language.size() <= 60 &&
+        data.country is string && data.country.size() <= 80 &&
+        isOptionalString(data, 'castSummary', 1000) &&
+        data.rating is number && data.rating >= 0 && data.rating <= 10 &&
+        data.runtimeMinutes is int && data.runtimeMinutes >= 0 && data.runtimeMinutes <= 1200 &&
+        isOptionalString(data, 'trailerUrl', 1000) &&
+        isHttpsOrEmpty(data.posterUrl) &&
+        isHttpsOrEmpty(data.backdropUrl) &&
+        isStringList(data, 'streamSources', 20) &&
+        isStringList(data, 'subtitles', 20) &&
+        data.featured is bool &&
+        data.trending is bool &&
+        data.recommended is bool &&
+        data.published is bool &&
+        isOptionalString(data, 'scheduledPublishLabel', 80) &&
+        data.watchCount is int && data.watchCount >= 0 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSeries(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() <= 4000 &&
+        data.releaseYear is int && data.releaseYear >= 1888 && data.releaseYear <= 2100 &&
+        data.tmdbId is string && data.tmdbId.size() <= 40 &&
+        isStringList(data, 'genres', 15) &&
+        data.language is string && data.language.size() <= 60 &&
+        data.country is string && data.country.size() <= 80 &&
+        data.status in ["ONGOING", "COMPLETED"] &&
+        isHttpsOrEmpty(data.posterUrl) &&
+        isHttpsOrEmpty(data.backdropUrl) &&
+        data.seasonCount is int && data.seasonCount >= 0 && data.seasonCount <= 200 &&
+        data.episodeCount is int && data.episodeCount >= 0 && data.episodeCount <= 10000 &&
+        data.featured is bool &&
+        data.trending is bool &&
+        data.recommended is bool &&
+        data.published is bool &&
+        data.watchCount is int && data.watchCount >= 0 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEpisode(data) {
+      return data.seasonNumber is int && data.seasonNumber >= 1 && data.seasonNumber <= 200 &&
+        data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 5000 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        isOptionalString(data, 'thumbnailUrl', 1000) &&
+        isStringList(data, 'streamSources', 20) &&
+        isStringList(data, 'subtitles', 20) &&
+        data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 600 &&
+        data.published is bool &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHomeSection(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.sectionType in ["HERO_SLIDER", "TRENDING_MOVIES", "POPULAR_MOVIES", "LATEST_MOVIES", "TOP_RATED", "RECOMMENDED", "LATEST_SERIES", "CONTINUE_WATCHING", "CUSTOM"] &&
+        data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 200 &&
+        data.enabled is bool &&
+        data.layoutStyle in ["CAROUSEL", "GRID", "BANNER", "COMPACT_ROW"] &&
+        data.targetFilter is string && data.targetFilter.size() <= 200 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidApiSource(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isStrictHttps(data.baseUrl) &&
+        data.endpointPath is string && data.endpointPath.size() <= 300 &&
+        isOptionalString(data, 'authHeaderName', 80) &&
+        isOptionalString(data, 'secretRefName', 100) &&
+        data.priority is int && data.priority >= 1 && data.priority <= 100 &&
+        data.enabled is bool &&
+        data.timeoutMs is int && data.timeoutMs >= 1000 && data.timeoutMs <= 60000 &&
+        data.retryCount is int && data.retryCount >= 0 && data.retryCount <= 10 &&
+        data.cacheMinutes is int && data.cacheMinutes >= 0 && data.cacheMinutes <= 10080 &&
+        isOptionalString(data, 'fallbackSourceId', 128) &&
+        data.lastStatus in ["HEALTHY", "DEGRADED", "DOWN", "UNKNOWN"] &&
+        data.lastLatencyMs is int && data.lastLatencyMs >= 0 && data.lastLatencyMs <= 60000 &&
+        data.errorRatePct is number && data.errorRatePct >= 0 && data.errorRatePct <= 100 &&
+        data.requestCount is int && data.requestCount >= 0 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBanner(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.message is string && data.message.size() <= 1000 &&
+        isOptionalString(data, 'imageUrl', 1000) &&
+        isOptionalString(data, 'linkUrl', 1000) &&
+        data.linkType in ["INTERNAL", "EXTERNAL", "NONE"] &&
+        data.placement in ["HOME_HERO", "STARTUP_POPUP", "INLINE"] &&
+        data.frequency in ["EVERY_LAUNCH", "ONCE_PER_SESSION", "ONCE_PER_DAY"] &&
+        data.priority is int && data.priority >= 0 && data.priority <= 100 &&
+        data.enabled is bool &&
+        isOptionalString(data, 'targetVersions', 120) &&
+        isOptionalString(data, 'targetGroups', 120) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 &&
+        data.categoryType in ["GENRE", "LANGUAGE", "COUNTRY", "COLLECTION"] &&
+        isOptionalString(data, 'iconName', 60) &&
+        isOptionalString(data, 'bannerUrl', 1000) &&
+        data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 500 &&
+        data.featured is bool &&
+        data.visible is bool &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidManagedUser(data) {
+      return data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.status in ["ACTIVE", "BLOCKED"] &&
+        data.appVersion is string && data.appVersion.size() <= 40 &&
+        data.deviceModel is string && data.deviceModel.size() <= 100 &&
+        data.watchMinutes is int && data.watchMinutes >= 0 &&
+        data.sessionCount is int && data.sessionCount >= 0 &&
+        isOptionalString(data, 'announcementNote', 500) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReport(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.category in ["PLAYBACK_ERROR", "BROKEN_LINK", "BUG", "FEATURE_REQUEST", "FEEDBACK", "SUPPORT"] &&
+        data.status in ["OPEN", "IN_REVIEW", "RESOLVED", "DISMISSED"] &&
+        data.message is string && data.message.size() <= 3000 &&
+        isOptionalString(data, 'mediaTitle', 200) &&
+        isOptionalString(data, 'reporterRef', 160) &&
+        isOptionalString(data, 'adminReply', 2000) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1500 &&
+        data.notificationType in ["IN_APP", "MAINTENANCE", "NEW_CONTENT", "UPDATE", "CUSTOM"] &&
+        data.targetAudience is string && data.targetAudience.size() <= 120 &&
+        data.pushEnabled is bool &&
+        data.status in ["DRAFT", "SCHEDULED", "SENT"] &&
+        data.deliveryCount is int && data.deliveryCount >= 0 &&
+        data.clickCount is int && data.clickCount >= 0 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppRelease(data) {
+      return data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 40 &&
+        data.versionCode is int && data.versionCode >= 1 && data.versionCode <= 999999 &&
+        data.minSupportedCode is int && data.minSupportedCode >= 1 && data.minSupportedCode <= data.versionCode &&
+        isStrictHttps(data.downloadUrl) &&
+        data.sha256Checksum is string && data.sha256Checksum.size() == 64 && data.sha256Checksum.matches('^[a-fA-F0-9]{64}$') &&
+        data.sizeBytes is int && data.sizeBytes >= 0 &&
+        data.changelog is string && data.changelog.size() <= 4000 &&
+        data.updateType in ["OPTIONAL", "MANDATORY"] &&
+        data.active is bool &&
+        (!('downloadCount' in data) || (data.downloadCount is int && data.downloadCount >= 0)) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDownloadStat(data) {
+      return data.totalDownloads is int && data.totalDownloads >= 0 &&
+        data.lastSource is string && data.lastSource.size() <= 120 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConfigDoc(data) {
+      return data.configType in ["PLAYER", "APP_SETTINGS", "MAINTENANCE", "REMOTE_ACTIVE"] &&
+        data.version is int && data.version >= 1 &&
+        data.schemaVersion is int && data.schemaVersion >= 1 &&
+        data.summary is string && data.summary.size() <= 500 &&
+        data.payload is map && data.payload.size() <= 60 &&
+        data.updatedByEmail is string && data.updatedByEmail.size() <= 160 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConfigHistory(data) {
+      return data.configId is string && data.configId.size() >= 1 && data.configId.size() <= 128 &&
+        data.configType is string && data.configType.size() <= 40 &&
+        data.version is int && data.version >= 1 &&
+        data.summary is string && data.summary.size() <= 500 &&
+        data.payload is map && data.payload.size() <= 60 &&
+        data.actorUid is string && data.actorUid == request.auth.uid &&
+        data.actorEmail is string && data.actorEmail.size() <= 160 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAutomationRule(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.triggerType in ["SCHEDULED_PUBLISH", "API_HEALTH_CHECK", "BROKEN_SOURCE_DETECT", "BANNER_SCHEDULE", "BACKUP_SCHEDULE", "UPDATE_ANNOUNCE"] &&
+        data.cadence is string && data.cadence.size() <= 80 &&
+        data.enabled is bool &&
+        data.lastRunStatus is string && data.lastRunStatus.size() <= 120 &&
+        isOptionalString(data, 'notes', 500) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid == request.auth.uid &&
+        data.actorEmail is string && data.actorEmail.size() <= 160 &&
+        data.actorRole is string && data.actorRole.size() <= 40 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.targetCollection is string && data.targetCollection.size() <= 80 &&
+        data.targetId is string && data.targetId.size() <= 128 &&
+        data.summary is string && data.summary.size() <= 500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Admin RBAC Directory
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isSignedIn() && (request.auth.uid == adminUid || isActiveAdmin());
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(adminUid) && isSuperAdmin() &&
+        incoming().keys().hasAll(['email', 'displayName', 'role', 'active', 'permissions', 'createdBy', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['email', 'displayName', 'role', 'active', 'permissions', 'createdBy', 'createdAt', 'updatedAt']) &&
+        incoming().createdBy == request.auth.uid &&
+        isValidAdminMember(incoming());
+      allow update: if isValidId(adminUid) && isSuperAdmin() &&
+        isValidAdminMember(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'role', 'active', 'permissions', 'updatedAt']);
+      allow delete: if isValidId(adminUid) && isSuperAdmin() && adminUid != request.auth.uid;
+    }
+
+    // 2. Movies
+    match /movies/{movieId} {
+      allow get: if isValidId(movieId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(movieId) && canManageContent() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['title', 'description', 'releaseYear', 'tmdbId', 'genres', 'language', 'country', 'rating', 'runtimeMinutes', 'posterUrl', 'backdropUrl', 'featured', 'trending', 'recommended', 'published', 'watchCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'description', 'releaseYear', 'tmdbId', 'genres', 'language', 'country', 'castSummary', 'rating', 'runtimeMinutes', 'trailerUrl', 'posterUrl', 'backdropUrl', 'streamSources', 'subtitles', 'featured', 'trending', 'recommended', 'published', 'scheduledPublishLabel', 'watchCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidMovie(incoming());
+      allow update: if isValidId(movieId) && canManageContent() &&
+        isValidMovie(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'releaseYear', 'tmdbId', 'genres', 'language', 'country', 'castSummary', 'rating', 'runtimeMinutes', 'trailerUrl', 'posterUrl', 'backdropUrl', 'streamSources', 'subtitles', 'featured', 'trending', 'recommended', 'published', 'scheduledPublishLabel', 'watchCount', 'updatedAt']);
+      allow delete: if isValidId(movieId) && canManageContent();
+    }
+
+    // 3. Series & Episodes
+    match /series/{seriesId} {
+      allow get: if isValidId(seriesId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(seriesId) && canManageContent() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['title', 'description', 'releaseYear', 'tmdbId', 'genres', 'language', 'country', 'status', 'posterUrl', 'backdropUrl', 'seasonCount', 'episodeCount', 'featured', 'trending', 'recommended', 'published', 'watchCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'description', 'releaseYear', 'tmdbId', 'genres', 'language', 'country', 'status', 'posterUrl', 'backdropUrl', 'seasonCount', 'episodeCount', 'featured', 'trending', 'recommended', 'published', 'watchCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidSeries(incoming());
+      allow update: if isValidId(seriesId) && canManageContent() &&
+        isValidSeries(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'releaseYear', 'tmdbId', 'genres', 'language', 'country', 'status', 'posterUrl', 'backdropUrl', 'seasonCount', 'episodeCount', 'featured', 'trending', 'recommended', 'published', 'watchCount', 'updatedAt']);
+      allow delete: if isValidId(seriesId) && canManageContent();
+
+      match /episodes/{episodeId} {
+        allow get: if isValidId(seriesId) && isValidId(episodeId) && isActiveAdmin();
+        allow list: if isValidId(seriesId) && isActiveAdmin();
+        allow create: if isValidId(seriesId) && isValidId(episodeId) && canManageContent() &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().keys().hasAll(['seasonNumber', 'episodeNumber', 'title', 'durationMinutes', 'published', 'ownerId', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['seasonNumber', 'episodeNumber', 'title', 'thumbnailUrl', 'streamSources', 'subtitles', 'durationMinutes', 'published', 'ownerId', 'createdAt', 'updatedAt']) &&
+          isValidEpisode(incoming());
+        allow update: if isValidId(seriesId) && isValidId(episodeId) && canManageContent() &&
+          isValidEpisode(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['seasonNumber', 'episodeNumber', 'title', 'thumbnailUrl', 'streamSources', 'subtitles', 'durationMinutes', 'published', 'updatedAt']);
+        allow delete: if isValidId(seriesId) && isValidId(episodeId) && canManageContent();
+      }
+    }
+
+    // 4. Home Screen Sections
+    match /home_sections/{sectionId} {
+      allow get: if isValidId(sectionId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(sectionId) && canManageContent() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['title', 'sectionType', 'displayOrder', 'enabled', 'layoutStyle', 'targetFilter', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'sectionType', 'displayOrder', 'enabled', 'layoutStyle', 'targetFilter', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidHomeSection(incoming());
+      allow update: if isValidId(sectionId) && canManageContent() &&
+        isValidHomeSection(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'sectionType', 'displayOrder', 'enabled', 'layoutStyle', 'targetFilter', 'updatedAt']);
+      allow delete: if isValidId(sectionId) && canManageContent();
+    }
+
+    // 5. API & Stream Sources (never raw secrets)
+    match /api_sources/{sourceId} {
+      allow get: if isValidId(sourceId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(sourceId) && canManageAdminOps() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['name', 'baseUrl', 'endpointPath', 'priority', 'enabled', 'timeoutMs', 'retryCount', 'cacheMinutes', 'lastStatus', 'lastLatencyMs', 'errorRatePct', 'requestCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'baseUrl', 'endpointPath', 'authHeaderName', 'secretRefName', 'priority', 'enabled', 'timeoutMs', 'retryCount', 'cacheMinutes', 'fallbackSourceId', 'lastStatus', 'lastLatencyMs', 'errorRatePct', 'requestCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidApiSource(incoming());
+      allow update: if isValidId(sourceId) && canManageAdminOps() &&
+        isValidApiSource(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'baseUrl', 'endpointPath', 'authHeaderName', 'secretRefName', 'priority', 'enabled', 'timeoutMs', 'retryCount', 'cacheMinutes', 'fallbackSourceId', 'lastStatus', 'lastLatencyMs', 'errorRatePct', 'requestCount', 'updatedAt']);
+      allow delete: if isValidId(sourceId) && canManageAdminOps();
+    }
+
+    // 6. Banners & Popups
+    match /banners/{bannerId} {
+      allow get: if isValidId(bannerId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(bannerId) && (canManageContent() || canModerate()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['title', 'message', 'linkType', 'placement', 'frequency', 'priority', 'enabled', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'message', 'imageUrl', 'linkUrl', 'linkType', 'placement', 'frequency', 'priority', 'enabled', 'targetVersions', 'targetGroups', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidBanner(incoming());
+      allow update: if isValidId(bannerId) && (canManageContent() || canModerate()) &&
+        isValidBanner(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'imageUrl', 'linkUrl', 'linkType', 'placement', 'frequency', 'priority', 'enabled', 'targetVersions', 'targetGroups', 'updatedAt']);
+      allow delete: if isValidId(bannerId) && canManageContent();
+    }
+
+    // 7. Categories & Genres
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(categoryId) && canManageContent() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['name', 'slug', 'categoryType', 'displayOrder', 'featured', 'visible', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'slug', 'categoryType', 'iconName', 'bannerUrl', 'displayOrder', 'featured', 'visible', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidCategory(incoming());
+      allow update: if isValidId(categoryId) && canManageContent() &&
+        isValidCategory(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'categoryType', 'iconName', 'bannerUrl', 'displayOrder', 'featured', 'visible', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && canManageContent();
+    }
+
+    // 8. Managed MovieBox End-Users (PII strictly restricted to authorized admins)
+    match /app_users/{userId} {
+      allow get: if isValidId(userId) && (isActiveAdmin());
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(userId) && canManageAdminOps() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['displayName', 'email', 'status', 'appVersion', 'deviceModel', 'watchMinutes', 'sessionCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['displayName', 'email', 'status', 'appVersion', 'deviceModel', 'watchMinutes', 'sessionCount', 'announcementNote', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidManagedUser(incoming());
+      allow update: if isValidId(userId) && canModerate() &&
+        isValidManagedUser(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'status', 'appVersion', 'deviceModel', 'watchMinutes', 'sessionCount', 'announcementNote', 'updatedAt']);
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    // 9. Support & Error Reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(reportId) && canManageSupport() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['title', 'category', 'status', 'message', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'category', 'status', 'message', 'mediaTitle', 'reporterRef', 'adminReply', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidReport(incoming());
+      allow update: if isValidId(reportId) && canManageSupport() &&
+        isValidReport(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'status', 'message', 'mediaTitle', 'reporterRef', 'adminReply', 'updatedAt']);
+      allow delete: if isValidId(reportId) && canManageAdminOps();
+    }
+
+    // 10. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(notificationId) && canManageSupport() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['title', 'body', 'notificationType', 'targetAudience', 'pushEnabled', 'status', 'deliveryCount', 'clickCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'body', 'notificationType', 'targetAudience', 'pushEnabled', 'status', 'deliveryCount', 'clickCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidNotification(incoming());
+      allow update: if isValidId(notificationId) && canManageSupport() &&
+        isValidNotification(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'notificationType', 'targetAudience', 'pushEnabled', 'status', 'deliveryCount', 'clickCount', 'updatedAt']);
+      allow delete: if isValidId(notificationId) && canManageAdminOps();
+    }
+
+    // 11. Smart App Update Releases (HTTPS + SHA-256 enforced)
+    match /app_releases/{releaseId} {
+      allow get: if isValidId(releaseId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(releaseId) && isSuperAdmin() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['versionName', 'versionCode', 'minSupportedCode', 'downloadUrl', 'sha256Checksum', 'sizeBytes', 'changelog', 'updateType', 'active', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['versionName', 'versionCode', 'minSupportedCode', 'downloadUrl', 'sha256Checksum', 'sizeBytes', 'changelog', 'updateType', 'active', 'downloadCount', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidAppRelease(incoming());
+      allow update: if isValidId(releaseId) && isSuperAdmin() &&
+        isValidAppRelease(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['versionName', 'versionCode', 'minSupportedCode', 'downloadUrl', 'sha256Checksum', 'sizeBytes', 'changelog', 'updateType', 'active', 'downloadCount', 'updatedAt']);
+      allow delete: if isValidId(releaseId) && isSuperAdmin();
+    }
+
+    // 12. Shared Versioned Config Docs
+    match /config_docs/{configId} {
+      allow get: if isValidId(configId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(configId) && canManageAdminOps() &&
+        incoming().ownerId == request.auth.uid &&
+        (configId != 'maintenance_config' || isSuperAdmin()) &&
+        incoming().keys().hasAll(['configType', 'version', 'schemaVersion', 'summary', 'payload', 'updatedByEmail', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['configType', 'version', 'schemaVersion', 'summary', 'payload', 'updatedByEmail', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidConfigDoc(incoming());
+      allow update: if isValidId(configId) && canManageAdminOps() &&
+        (configId != 'maintenance_config' || isSuperAdmin()) &&
+        isValidConfigDoc(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['configType', 'version', 'schemaVersion', 'summary', 'payload', 'updatedByEmail', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 13. Immutable Config Version History
+    match /config_history/{versionId} {
+      allow get: if isValidId(versionId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(versionId) && canManageAdminOps() &&
+        incoming().keys().hasAll(['configId', 'configType', 'version', 'summary', 'payload', 'actorUid', 'actorEmail', 'createdAt']) &&
+        incoming().keys().hasOnly(['configId', 'configType', 'version', 'summary', 'payload', 'actorUid', 'actorEmail', 'createdAt']) &&
+        isValidConfigHistory(incoming());
+      allow update, delete: if false;
+    }
+
+    // 14. Automation Rules
+    match /automation_rules/{ruleId} {
+      allow get: if isValidId(ruleId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(ruleId) && canManageAdminOps() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['name', 'triggerType', 'cadence', 'enabled', 'lastRunStatus', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'triggerType', 'cadence', 'enabled', 'lastRunStatus', 'notes', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidAutomationRule(incoming());
+      allow update: if isValidId(ruleId) && canManageAdminOps() &&
+        isValidAutomationRule(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'triggerType', 'cadence', 'enabled', 'lastRunStatus', 'notes', 'updatedAt']);
+      allow delete: if isValidId(ruleId) && isSuperAdmin();
+    }
+
+    // 15. Immutable Audit Logs
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(logId) && isActiveAdmin() &&
+        incoming().keys().hasAll(['actorUid', 'actorEmail', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        incoming().keys().hasOnly(['actorUid', 'actorEmail', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // 16. Total Download Click Counter (Admin read/write; external download pages should increment via trusted backend/Cloud Function)
+    match /download_stats/{statId} {
+      allow get: if isValidId(statId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(statId) && canManageAdminOps() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['totalDownloads', 'lastSource', 'ownerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['totalDownloads', 'lastSource', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidDownloadStat(incoming());
+      allow update: if isValidId(statId) && canManageAdminOps() &&
+        isValidDownloadStat(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['totalDownloads', 'lastSource', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

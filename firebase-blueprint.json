@@ -1,0 +1,361 @@
+{
+  "entities": {
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized MovieBox Admin operator with role-based permissions.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Verified Google account email" },
+        "displayName": { "type": "string", "description": "Operator display name" },
+        "role": {
+          "type": "string",
+          "enum": ["SUPER_ADMIN", "ADMIN", "CONTENT_MANAGER", "MODERATOR", "ANALYST", "SUPPORT_MANAGER"]
+        },
+        "active": { "type": "boolean", "description": "Whether this admin account is active" },
+        "permissions": { "type": "array", "description": "Optional custom module permissions" },
+        "createdBy": { "type": "string", "description": "UID of the creator admin" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["email", "displayName", "role", "active", "permissions", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Movie": {
+      "title": "Movie",
+      "description": "Movie record synced directly to MovieBox home and catalog sections.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "releaseYear": { "type": "integer" },
+        "tmdbId": { "type": "string" },
+        "genres": { "type": "array" },
+        "language": { "type": "string" },
+        "country": { "type": "string" },
+        "castSummary": { "type": "string" },
+        "rating": { "type": "number" },
+        "runtimeMinutes": { "type": "integer" },
+        "trailerUrl": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "backdropUrl": { "type": "string" },
+        "streamSources": { "type": "array" },
+        "subtitles": { "type": "array" },
+        "featured": { "type": "boolean" },
+        "trending": { "type": "boolean" },
+        "recommended": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "scheduledPublishLabel": { "type": "string" },
+        "watchCount": { "type": "integer" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "releaseYear", "tmdbId", "genres", "language", "country", "rating", "runtimeMinutes", "posterUrl", "backdropUrl", "featured", "trending", "recommended", "published", "watchCount", "ownerId", "createdAt", "updatedAt"]
+    },
+    "SeriesItem": {
+      "title": "SeriesItem",
+      "description": "Series metadata with seasons/episodes subcollection.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "releaseYear": { "type": "integer" },
+        "tmdbId": { "type": "string" },
+        "genres": { "type": "array" },
+        "language": { "type": "string" },
+        "country": { "type": "string" },
+        "status": { "type": "string", "enum": ["ONGOING", "COMPLETED"] },
+        "posterUrl": { "type": "string" },
+        "backdropUrl": { "type": "string" },
+        "seasonCount": { "type": "integer" },
+        "episodeCount": { "type": "integer" },
+        "featured": { "type": "boolean" },
+        "trending": { "type": "boolean" },
+        "recommended": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "watchCount": { "type": "integer" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "releaseYear", "tmdbId", "genres", "language", "country", "status", "posterUrl", "backdropUrl", "seasonCount", "episodeCount", "featured", "trending", "recommended", "published", "watchCount", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Episode": {
+      "title": "Episode",
+      "description": "Series episode record stored under /series/{seriesId}/episodes.",
+      "type": "object",
+      "properties": {
+        "seasonNumber": { "type": "integer" },
+        "episodeNumber": { "type": "integer" },
+        "title": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "streamSources": { "type": "array" },
+        "subtitles": { "type": "array" },
+        "durationMinutes": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonNumber", "episodeNumber", "title", "durationMinutes", "published", "ownerId", "createdAt", "updatedAt"]
+    },
+    "HomeSection": {
+      "title": "HomeSection",
+      "description": "Remote home screen layout section synced to MovieBox.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "sectionType": { "type": "string", "enum": ["HERO_SLIDER", "TRENDING_MOVIES", "POPULAR_MOVIES", "LATEST_MOVIES", "TOP_RATED", "RECOMMENDED", "LATEST_SERIES", "CONTINUE_WATCHING", "CUSTOM"] },
+        "displayOrder": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "layoutStyle": { "type": "string", "enum": ["CAROUSEL", "GRID", "BANNER", "COMPACT_ROW"] },
+        "targetFilter": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "sectionType", "displayOrder", "enabled", "layoutStyle", "targetFilter", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ApiSource": {
+      "title": "ApiSource",
+      "description": "API and streaming source metadata (references server-side secret names only, never raw keys).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "baseUrl": { "type": "string" },
+        "endpointPath": { "type": "string" },
+        "authHeaderName": { "type": "string" },
+        "secretRefName": { "type": "string" },
+        "priority": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "timeoutMs": { "type": "integer" },
+        "retryCount": { "type": "integer" },
+        "cacheMinutes": { "type": "integer" },
+        "fallbackSourceId": { "type": "string" },
+        "lastStatus": { "type": "string", "enum": ["HEALTHY", "DEGRADED", "DOWN", "UNKNOWN"] },
+        "lastLatencyMs": { "type": "integer" },
+        "errorRatePct": { "type": "number" },
+        "requestCount": { "type": "integer" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "baseUrl", "endpointPath", "priority", "enabled", "timeoutMs", "retryCount", "cacheMinutes", "lastStatus", "lastLatencyMs", "errorRatePct", "requestCount", "ownerId", "createdAt", "updatedAt"]
+    },
+    "BannerItem": {
+      "title": "BannerItem",
+      "description": "Home or startup popup banner configuration.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "linkUrl": { "type": "string" },
+        "linkType": { "type": "string", "enum": ["INTERNAL", "EXTERNAL", "NONE"] },
+        "placement": { "type": "string", "enum": ["HOME_HERO", "STARTUP_POPUP", "INLINE"] },
+        "frequency": { "type": "string", "enum": ["EVERY_LAUNCH", "ONCE_PER_SESSION", "ONCE_PER_DAY"] },
+        "priority": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "targetVersions": { "type": "string" },
+        "targetGroups": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "linkType", "placement", "frequency", "priority", "enabled", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CategoryItem": {
+      "title": "CategoryItem",
+      "description": "Genre, language, country, or custom category metadata.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "categoryType": { "type": "string", "enum": ["GENRE", "LANGUAGE", "COUNTRY", "COLLECTION"] },
+        "iconName": { "type": "string" },
+        "bannerUrl": { "type": "string" },
+        "displayOrder": { "type": "integer" },
+        "featured": { "type": "boolean" },
+        "visible": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "categoryType", "displayOrder", "featured", "visible", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ManagedUser": {
+      "title": "ManagedUser",
+      "description": "MovieBox user account record restricted to authorized admins.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "BLOCKED"] },
+        "appVersion": { "type": "string" },
+        "deviceModel": { "type": "string" },
+        "watchMinutes": { "type": "integer" },
+        "sessionCount": { "type": "integer" },
+        "announcementNote": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "email", "status", "appVersion", "deviceModel", "watchMinutes", "sessionCount", "ownerId", "createdAt", "updatedAt"]
+    },
+    "SupportReport": {
+      "title": "SupportReport",
+      "description": "User feedback, playback error, broken link, or bug report.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["PLAYBACK_ERROR", "BROKEN_LINK", "BUG", "FEATURE_REQUEST", "FEEDBACK", "SUPPORT"] },
+        "status": { "type": "string", "enum": ["OPEN", "IN_REVIEW", "RESOLVED", "DISMISSED"] },
+        "message": { "type": "string" },
+        "mediaTitle": { "type": "string" },
+        "reporterRef": { "type": "string" },
+        "adminReply": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "status", "message", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app notification and announcement queue.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "notificationType": { "type": "string", "enum": ["IN_APP", "MAINTENANCE", "NEW_CONTENT", "UPDATE", "CUSTOM"] },
+        "targetAudience": { "type": "string" },
+        "pushEnabled": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["DRAFT", "SCHEDULED", "SENT"] },
+        "deliveryCount": { "type": "integer" },
+        "clickCount": { "type": "integer" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "notificationType", "targetAudience", "pushEnabled", "status", "deliveryCount", "clickCount", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AppRelease": {
+      "title": "AppRelease",
+      "description": "Versioned HTTPS APK release metadata with SHA-256 integrity checksum.",
+      "type": "object",
+      "properties": {
+        "versionName": { "type": "string" },
+        "versionCode": { "type": "integer" },
+        "minSupportedCode": { "type": "integer" },
+        "downloadUrl": { "type": "string" },
+        "sha256Checksum": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "changelog": { "type": "string" },
+        "updateType": { "type": "string", "enum": ["OPTIONAL", "MANDATORY"] },
+        "active": { "type": "boolean" },
+        "downloadCount": { "type": "integer" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["versionName", "versionCode", "minSupportedCode", "downloadUrl", "sha256Checksum", "sizeBytes", "changelog", "updateType", "active", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ConfigDoc": {
+      "title": "ConfigDoc",
+      "description": "Shared versioned configuration document (player_config, app_settings, maintenance_config, remote_active).",
+      "type": "object",
+      "properties": {
+        "configType": { "type": "string", "enum": ["PLAYER", "APP_SETTINGS", "MAINTENANCE", "REMOTE_ACTIVE"] },
+        "version": { "type": "integer" },
+        "schemaVersion": { "type": "integer" },
+        "summary": { "type": "string" },
+        "payload": { "type": "object" },
+        "updatedByEmail": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["configType", "version", "schemaVersion", "summary", "payload", "updatedByEmail", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ConfigHistory": {
+      "title": "ConfigHistory",
+      "description": "Immutable remote configuration snapshot for rollback and auditing.",
+      "type": "object",
+      "properties": {
+        "configId": { "type": "string" },
+        "configType": { "type": "string" },
+        "version": { "type": "integer" },
+        "summary": { "type": "string" },
+        "payload": { "type": "object" },
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["configId", "configType", "version", "summary", "payload", "actorUid", "actorEmail", "createdAt"]
+    },
+    "AutomationRule": {
+      "title": "AutomationRule",
+      "description": "Automation workflow record (non-destructive scheduling and health monitoring).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "triggerType": { "type": "string", "enum": ["SCHEDULED_PUBLISH", "API_HEALTH_CHECK", "BROKEN_SOURCE_DETECT", "BANNER_SCHEDULE", "BACKUP_SCHEDULE", "UPDATE_ANNOUNCE"] },
+        "cadence": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "lastRunStatus": { "type": "string" },
+        "notes": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "triggerType", "cadence", "enabled", "lastRunStatus", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only audit trail for every privileged action.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "targetCollection": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "actorRole", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    },
+    "DownloadStat": {
+      "title": "DownloadStat",
+      "description": "Live download click counter tracked across the download page and app releases.",
+      "type": "object",
+      "properties": {
+        "totalDownloads": { "type": "integer" },
+        "lastSource": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalDownloads", "lastSource", "ownerId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": { "schema": { "$ref": "#/entities/AdminMember" }, "description": "RBAC admin accounts and permissions." },
+    "/movies/{movieId}": { "schema": { "$ref": "#/entities/Movie" }, "description": "Movie catalog items." },
+    "/series/{seriesId}": { "schema": { "$ref": "#/entities/SeriesItem" }, "description": "Series catalog items." },
+    "/series/{seriesId}/episodes/{episodeId}": { "schema": { "$ref": "#/entities/Episode" }, "description": "Episodes for a series." },
+    "/home_sections/{sectionId}": { "schema": { "$ref": "#/entities/HomeSection" }, "description": "Remote home screen sections." },
+    "/api_sources/{sourceId}": { "schema": { "$ref": "#/entities/ApiSource" }, "description": "API and stream source registry." },
+    "/banners/{bannerId}": { "schema": { "$ref": "#/entities/BannerItem" }, "description": "Home and startup popup banners." },
+    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/CategoryItem" }, "description": "Categories and genres." },
+    "/app_users/{userId}": { "schema": { "$ref": "#/entities/ManagedUser" }, "description": "Managed MovieBox end-user profiles." },
+    "/reports/{reportId}": { "schema": { "$ref": "#/entities/SupportReport" }, "description": "User reports and support tickets." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/AppNotification" }, "description": "Announcements and notifications." },
+    "/app_releases/{releaseId}": { "schema": { "$ref": "#/entities/AppRelease" }, "description": "In-app online update releases." },
+    "/config_docs/{configId}": { "schema": { "$ref": "#/entities/ConfigDoc" }, "description": "Shared player, app, maintenance, and remote config docs." },
+    "/config_history/{versionId}": { "schema": { "$ref": "#/entities/ConfigHistory" }, "description": "Versioned remote configuration snapshots." },
+    "/automation_rules/{ruleId}": { "schema": { "$ref": "#/entities/AutomationRule" }, "description": "Scheduled automation rules." },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable admin audit log." },
+    "/download_stats/{statId}": { "schema": { "$ref": "#/entities/DownloadStat" }, "description": "Live download click totals." }
+  }
+}
