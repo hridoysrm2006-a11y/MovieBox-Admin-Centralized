@@ -12,7 +12,12 @@
           "package_name": "com.aistudio.movieboxadmin.kvrxqm"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "865243397654-sk8mrdnutf6n1lbfe3eslsk4ud0t6r03.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyB684FKujoD3ZEYLRhZ4PDsDpUCv4EgXSk"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "865243397654-sk8mrdnutf6n1lbfe3eslsk4ud0t6r03.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
