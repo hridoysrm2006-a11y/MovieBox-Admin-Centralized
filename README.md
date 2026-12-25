@@ -20,3 +20,8 @@ View your app in AI Studio: https://ai.studio/apps/2fbad6a5-49f5-4346-a8c2-0712d
 5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
 6. Run the app on an emulator or physical device
 7. If you have already published your app in AI Studio, please [request upload key reset](https://support.google.com/googleplay/android-developer/answer/9842756#zippy=%2Crequest-an-upload-key-reset) in Google Play Console.
+
+
+## Firebase database
+
+This repository uses the existing Firestore `(default)` database in the `moviebox-central` Firebase project. The Android app uses `FirebaseFirestore.getInstance()` so it connects to `(default)` automatically.

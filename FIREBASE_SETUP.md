@@ -4,11 +4,11 @@
 |---|---|
 | Admin applicationId | `com.aistudio.movieboxadmin.kvrxqm` |
 | User applicationId | `com.moviebox.hridoy1` |
-| Firestore database ID | `ai-studio-android-moviebox-2fbad6a5-49f5-4346-a8c2-0712d1b9ddd1` |
+| Firestore database ID | `(default)` |
 | Super Admin bootstrap email | `hredoy20004@gmail.com` |
 
 1. Create a Firebase project (display name may be `MovieBox Central`).
-2. Create a named Cloud Firestore database using the exact database ID above. Do not substitute `(default)`.
+2. Use the existing Cloud Firestore `(default)` database. Do not create a second database.
 3. Register the Admin Android app with the exact Admin applicationId.
 4. Enable Google Authentication.
 5. Add SHA-1 and SHA-256 for debug/release signing certificates as appropriate.
