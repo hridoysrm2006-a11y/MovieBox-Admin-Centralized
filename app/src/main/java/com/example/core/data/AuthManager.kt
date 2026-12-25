@@ -141,3 +141,28 @@ fun performSignOut(
         }
     }
 }
+
+
+fun onEmailPasswordSignInClicked(
+    email: String,
+    password: String,
+    onAuthSuccess: () -> Unit,
+    onAuthError: (String) -> Unit,
+    scope: CoroutineScope
+) {
+    if (email.isBlank() || password.isBlank()) {
+        onAuthError("Enter your email address and password.")
+        return
+    }
+    scope.launch {
+        try {
+            Firebase.auth.signInWithEmailAndPassword(email.trim(), password).await()
+            onAuthSuccess()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(AUTH_TAG, "Email/password sign-in failed", e)
+            onAuthError(e.localizedMessage ?: "Email/password sign-in failed. Check your details and try again.")
+        }
+    }
+}
